@@ -20,7 +20,7 @@ const traffic = [
 ];
 function vehicle(round){
   const extra=Math.max(0,round-traffic.length), type=Math.min(round,traffic.length)-1, v=traffic[type];
-  return {...v,type,load:v.load+extra*2,pay:v.pay+extra*20};
+  return {...v,type,round,load:v.load+extra*2,pay:v.pay+extra*20};
 }
 function roadComplete(parts){
   const set=new Set(parts.map(e=>key(e.a,e.b)));
