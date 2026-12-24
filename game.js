@@ -1,21 +1,22 @@
 'use strict';
 const $=id=>document.getElementById(id), icon=name=>'<svg aria-hidden="true"><use href="#'+name+'"/></svg>';
 const storageKey='plank-by-plank-v1';
-let save={parts:[],stock:[18,10,0,1,1],braces:[],coins:100,round:1,count:0};
+let save={parts:[],stock:[18,10,0,1,1,0],braces:[],coins:100,round:1,count:0};
 try{
   const old=JSON.parse(localStorage.getItem(storageKey));
-  if(old&&Array.isArray(old.parts)&&old.stock?.length===5)save=old;
+  if(old&&Array.isArray(old.parts)&&[5,6].includes(old.stock?.length)){save=old;if(save.stock.length===5)save.stock.push(0);}
 }catch{}
 const state={tool:1,drag:null,start:null,test:null,undo:[],scan:null,broken:-1,winAt:0};
 const goods=[
-  ...materials.map((m,i)=>({...m,info:['Light wood for triangle supports.','Thick wood for a sturdy road.','Our strongest beam for heavy loads.'][i]})),
+  ...materials.slice(0,3).map((m,i)=>({...m,info:['Light wood for triangle supports.','Thick wood for a sturdy road.','Our strongest beam for heavy loads.'][i]})),
   {name:'Brace',title:'Steel Brace',price:10,info:'Doubles the strength of planks at one joint for one vehicle.'},
-  {name:'X-Ray',title:'X-Ray Goggles',price:8,info:'Shows the most stressed planks for 8 seconds before a test.'}
+  {name:'X-Ray',title:'X-Ray Goggles',price:8,info:'Shows the most stressed planks for 8 seconds before a test.'},
+  {...materials[5],info:'Twice the strength of steel for the heaviest loads.'}
 ];
 function art(i){
-  if(i>=3)return icon(i===3?'braceIcon':'goggleIcon');
+  if(i===3||i===4)return icon(i===3?'braceIcon':'goggleIcon');
   const [hi,mid,lo,stroke]=materials[i].colors,b=i===0?5:10;
-  return '<svg viewBox="0 0 64 38" aria-hidden="true"><g transform="translate(1 3) rotate(-12 32 17)" stroke="'+stroke+'" stroke-linejoin="round" stroke-width="1.65"><path fill="'+hi+'" d="M3 15 13 7H58L49 15Z"/><path fill="'+mid+'" d="M3 15h46v'+b+'H3Z"/><path fill="'+lo+'" d="M49 15l9-8v'+b+'l-9 8Z"/><path d="M11 18h10m4 0h5M20 11h15m3 0h5" opacity=".5"/>'+(i===2?'<path d="M3 21h46l9-8" fill="none" stroke-width="3"/>':'')+'</g></svg>';
+  return '<svg viewBox="0 0 64 38" aria-hidden="true"><g transform="translate(1 3) rotate(-12 32 17)" stroke="'+stroke+'" stroke-linejoin="round" stroke-width="1.65"><path fill="'+hi+'" d="M3 15 13 7H58L49 15Z"/><path fill="'+mid+'" d="M3 15h46v'+b+'H3Z"/><path fill="'+lo+'" d="M49 15l9-8v'+b+'l-9 8Z"/><path d="M11 18h10m4 0h5M20 11h15m3 0h5" opacity=".5"/>'+((i===2||i===5)?'<path d="M3 21h46l9-8" fill="none" stroke-width="3"/>':'')+'</g></svg>';
 }
 function stock(i){return save.stock[i]-(i===3?save.braces.length:save.parts.filter(p=>p.t===i).length)}
 function storeSave(){
@@ -43,7 +44,7 @@ function tip(){
   else if(state.tool===3)hint('Tap a joint to attach or remove a Steel Brace');
   else if(state.scan)hint(icon('goggleIcon')+'Peak stress '+Math.round(state.scan.peak*100)+'% · Red shows the weakest spots');
   else if(state.start!==null)hint('Tap another dot to connect them');
-  else if(state.broken>=0)hint('Reinforce the red plank with triangles or steel');
+  else if(state.broken>=0)hint('Reinforce the red plank with triangles or stronger beams');
   else if(!save.parts.length)hint(icon('handIcon')+'Drag between the gold bolts to build the road');
   else if(!roadComplete(save.parts))hint('Fill the gaps along the dashed line');
   else if(save.round===1)hint('Road connected! Tap Test Bridge');
@@ -96,7 +97,7 @@ function shop(){
   document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.buy;
     if(save.coins<goods[i].price)return;
-    save.coins-=goods[i].price;save.stock[i]++;if(i<=2)state.tool=i;
+    save.coins-=goods[i].price;save.stock[i]++;if(i<=2||i===5)state.tool=i;
     refresh();shop();
     const row=document.querySelector('[data-buy="'+i+'"]').closest('.row');
     row.animate([{background:'#aceaba'},{background:'transparent'}],450);
@@ -198,7 +199,7 @@ goods.forEach((g,i)=>{
   b.innerHTML=art(i)+g.name+'<span class="qty"></span>';
   b.onpointerdown=e=>fromTray(e,i);
   b.onclick=e=>{if(e.detail===0&&!e.pointerType){if(i===4)scan();else if(stock(i)||i===3&&save.braces.length){resetTool();state.tool=i;refresh()}else shop()}};
-  $(i<3?'materials':'powers').append(b);
+  $(i<3||i===5?'materials':'powers').append(b);
 });
 canvas.onpointerdown=e=>{
   if(!e.isPrimary||state.test||state.drag||e.button!==0)return;

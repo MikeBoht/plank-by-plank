@@ -7,7 +7,9 @@ const key = (a,b) => Math.min(a,b)*100+Math.max(a,b);
 const materials = [
   {name:'2×1', title:'2×1 Pine', price:5, ea:950, ei:11, moment:1.13, force:5.8, width:.105, colors:['#ffe5a1','#ecad5c','#b96d32','#894628']},
   {name:'2×4', title:'2×4 Oak', price:12, ea:2000, ei:39, moment:2.35, force:12, width:.165, colors:['#ffcf76','#cd7a38','#934527','#673423']},
-  {name:'Steel', title:'Steel beam',price:30, ea:5400, ei:110, moment:5.3, force:31, width:.19, colors:['#d4ecf8','#8aa8c2','#506c8d','#2b4968']}
+  {name:'Steel', title:'Steel beam',price:30, ea:5400, ei:110, moment:5.3, force:31, width:.19, colors:['#d4ecf8','#8aa8c2','#506c8d','#2b4968']},
+  null, null,
+  {name:'Titanium',title:'Titanium beam',price:150,ea:10800,ei:220,moment:10.6,force:62,width:.19,colors:['#e6e1ff','#a49bd0','#65588f','#40365f']}
 ];
 const traffic = [
   {name:'Cars',one:'Car',load:1,pay:25,half:.78, axles:[-.49,.49],color:'#fa5440'},
