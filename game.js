@@ -23,6 +23,15 @@ function storeSave(){
   const data=save.count===3?{...save,round:save.round+1,count:0}:save;
   try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{}
 }
+let selectedRound=save.round;
+const roundNav=document.createElement('div');
+roundNav.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px';
+roundNav.innerHTML='<button id="prevRound" aria-label="Previous round">‹</button><button id="liveRound">Latest</button><button id="nextRound" aria-label="Next round">›</button>';
+$('mission').append(roundNav);
+function chooseRound(n){if(state.test)return;selectedRound=Math.max(1,Math.min(save.round,n));resetTool();refresh()}
+$('prevRound').onclick=()=>chooseRound(selectedRound-1);
+$('nextRound').onclick=()=>chooseRound(selectedRound+1);
+$('liveRound').onclick=()=>chooseRound(save.round);
 let feedback=0;
 function hint(msg,ms=0){
   clearTimeout(feedback);$('hint').innerHTML=msg;
@@ -41,11 +50,12 @@ function tip(){
   else hint('Build triangles under the road to carry more weight');
 }
 function refresh(){
-  const v=state.test?.vehicle||vehicle(save.round),practice=state.test?.practice;
-  $('stage').textContent=practice?'Bonus run':'Round '+save.round;
+  const v=state.test?.vehicle||vehicle(selectedRound),practice=state.test?.practice, replay=state.test?.replay||(!state.test&&selectedRound<save.round);
+  roundNav.hidden=!!state.test;roundNav.style.display=state.test?'none':'flex';$('prevRound').disabled=selectedRound<=1;$('nextRound').disabled=$('liveRound').disabled=selectedRound>=save.round;
+  $('stage').textContent=replay?'Practice · Round '+selectedRound:practice?'Bonus run':'Round '+save.round;
   $('target').textContent=(practice?'Car':v.name)+' · '+v.load+' t';
   $('cash').textContent=save.coins;
-  $('progress').innerHTML=Array.from({length:practice?1:3},(_,i)=>!practice&&i<save.count?'<i class="filled"></i>':'<i></i>').join('');
+  $('progress').innerHTML=Array.from({length:practice||replay?1:3},(_,i)=>!practice&&!replay&&i<save.count?'<i class="filled"></i>':'<i></i>').join('');
   $('progress').setAttribute('aria-label',save.count+' of 3 vehicles across');
   for(let i=0;i<goods.length;i++){
     const b=$('tool'+i),qty=b.querySelector('.qty');
@@ -82,7 +92,7 @@ function dialog(title,content,coins=false){
 $('dialog').onclick=e=>{if(e.target===$('dialog')&&!$('modal').contains(e.target))$('dialog').close()};
 function shop(){
   const rows=goods.map((g,i)=>'<div class="row">'+art(i)+'<div><h3>'+g.title+' · '+stock(i)+' left</h3><p>'+g.info+'</p></div><button class="yellow panel buy" aria-label="Buy '+g.title+' for '+g.price+' coins" data-buy="'+i+'" '+(save.coins<g.price?'disabled':'')+'>'+icon('coin')+g.price+'</button></div>').join('');
-  dialog('Plank Shop',rows+'<div class="actions">'+(save.round>1?'<button class="soft" id="bonus">Run a car · +15</button>':'')+'<button id="done" class="green panel">Done</button></div>',true);
+  dialog('Plank Shop',rows+'<div class="actions">'+(save.round>1&&selectedRound===save.round?'<button class="soft" id="bonus">Run a car · +15</button>':'')+'<button id="done" class="green panel">Done</button></div>',true);
   document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.buy;
     if(save.coins<goods[i].price)return;
@@ -123,11 +133,11 @@ function scan(){
   if(!stock(4)){shop();return}
   const solve=modelFor(save.parts,save.braces),peakPer=save.parts.map(()=>0);
   for(let i=-16;i<=96;i++){
-    const result=solve(demand(vehicle(save.round),i/10));
+    const result=solve(demand(vehicle(selectedRound),i/10));
     result.stress.forEach((n,j)=>peakPer[j]=Math.max(n,peakPer[j]));
   }
   const peak=Math.max(...peakPer);
-  save.stock[4]--;state.tool=1;state.broken=-1;state.start=null;
+  if(selectedRound===save.round)save.stock[4]--;state.tool=1;state.broken=-1;state.start=null;
   state.scan={peak,levels:peakPer.map(n=>n/peak),until:performance.now()+8000};
   refresh();
 }
@@ -235,8 +245,9 @@ window.addEventListener('keydown',e=>{
 function startTest(practice=false){
   if(!roadComplete(save.parts)){hint('Build the full road between the gold bolts first',2500);return}
   resetTool();state.tool=1;
-  const v=vehicle(practice?1:save.round);
-  state.test={vehicle:v,practice,time:0,x:-v.half-.36,solve:modelFor(save.parts,save.braces),paused:false,speed:1,fall:0,snap:-1,peak:0};
+  const replay=!practice&&selectedRound<save.round;
+  const v=vehicle(practice?1:selectedRound);
+  state.test={vehicle:v,practice,replay,time:0,x:-v.half-.36,solve:modelFor(save.parts,save.braces),paused:false,speed:1,fall:0,snap:-1,peak:0};
   $('speed').textContent='1×';$('pause').textContent='II';$('pause').setAttribute('aria-label','Pause');
   $('pause').disabled=$('speed').disabled=false;refresh();
 }
@@ -257,8 +268,9 @@ function pay(amount){
 }
 function finish(run){
   const old=save.round;
-  if(!run.practice){save.round++;save.count=0}
+  if(!run.practice&&!run.replay){save.round++;save.count=0;selectedRound=save.round}
   returnToBuild();state.winAt=performance.now();
+  if(run.replay){hint('Practice crossing complete! No coins or materials lost.',2400);return}
   if(run.practice){hint('Bonus crossing! You earned 15 coins.',2400);return}
   const next=vehicle(save.round);
   dialog('Round '+old+' complete!','<p>All three vehicles crossed. <strong>+'+(run.vehicle.pay*3)+' coins</strong> earned this round.</p><p>Up next · '+next.name+' weighing '+next.load+' tonnes each. Add triangle supports or upgrade your planks.</p><div class="actions"><button class="soft" id="upgrades">Shop</button><button id="next" class="green panel">Keep building</button></div>');
@@ -277,9 +289,9 @@ function tick(dt){
   if(r.won){if(r.time-r.won>.79)finish(r);return}
   if(r.time>.88)r.x+=dt*r.speed*2.82;
   if(!r.paid&&r.x-v.half>=N){
-    r.paid=true;pay(r.practice?15:v.pay);if(!r.practice)save.count++;
-    save.stock[3]-=save.braces.length;save.braces=[];state.undo=[];
-    if(r.practice||save.count>=3){
+    r.paid=true;if(!r.replay){pay(r.practice?15:v.pay);if(!r.practice)save.count++;
+    save.stock[3]-=save.braces.length;save.braces=[];state.undo=[];}
+    if(r.practice||r.replay||save.count>=3){
       r.won=r.time;
       refresh();
       $('speed').disabled=$('pause').disabled=$('return').disabled=true;
@@ -297,9 +309,9 @@ function tick(dt){
   $('bar').style.width=Math.min(100,f*100)+'%';
   $('bar').style.background=f>.9?'#ed523d':f>.7?'#f9b921':'#16ba76';
   if(f>1){
-    r.snap=r.res.weak;r.fall=.001;save.stock[3]-=save.braces.length;save.braces=[];state.undo=[];storeSave();
+    r.snap=r.res.weak;r.fall=.001;if(!r.replay){save.stock[3]-=save.braces.length;save.braces=[];state.undo=[];storeSave();}
     $('pause').disabled=$('speed').disabled=true;
-    hint('A plank snapped! Your earnings are safe.');
+    hint(r.replay?'Practice crash! Your materials are safe.':'A plank snapped! Your earnings are safe.');
   }
 }
 let last=0;
