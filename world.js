@@ -201,9 +201,9 @@ function drawVehicle(v,x,y=0,rot=0,spin=0,paint=v.color){
   }
   const box=(a,b,w,h,d,col)=>extrusion([[a,b],[a,b+h],[a+w,b+h],[a+w,b]],d,col);
   // Stable cargo geometry: each heavier round adds visible rocks and changes paint.
-  const cargo=(a,b,width,depth,count)=>{
+  const cargo=(a,b,width,depth,count,tier=0)=>{
     const cols=Math.max(2,Math.floor(width/.25)), rows=Math.ceil(count/cols);
-    const size=Math.min(.24,width/cols*.88);
+    const size=Math.min(.24+(tier%4)*.025,width/cols*.96);
     for(let j=0;j<count;j++){
       const col=j%cols, row=Math.floor(j/cols);
       const px=a+(col+.5)*width/cols, py=b+row*size*.72;
@@ -213,7 +213,7 @@ function drawVehicle(v,x,y=0,rot=0,spin=0,paint=v.color){
         const t=k*tau/7, rr=r*(.82+.18*sin(j*9+k*7));
         return p(px+cos(t)*rr*.55,py+r*.55+sin(t)*rr*.55,z);
       });
-      poly(pts,['#9a8d80','#b8aa94','#777e86','#d1b99a'][j%4],outline,1);
+      poly(pts,[['#9a8d80','#b8aa94','#777e86','#d1b99a'],['#777b83','#a1a9b4','#4c5867','#c2c8d1'],['#b68b57','#e2b66e','#88613d','#f0d19a'],['#576b63','#81988a','#354d46','#b1bdb0']][tier%4][j%4],outline,1);
     }
   };
   const windows=(a,b,w,h,d)=>{
@@ -269,15 +269,23 @@ function drawVehicle(v,x,y=0,rot=0,spin=0,paint=v.color){
       box(-.55,1.29,.32,.06,.12,'#677a8a');
     }else{
       const width=2*l-.7, extra=Math.max(0,(v.round||5)-5);
-      const count=v.type===2?7:10+Math.min(extra,24);
-      const bed=v.type===2?.38:.43;
+      const tier=Math.floor(extra/8), phase=extra%8;
+      const count=v.type===2?7:12+phase*2;
+      const bed=v.type===2?.38:.38+(tier%5)*.055;
       box(-l,.4,width,bed,.48,paint);
-      cargo(-l+.04,.4+bed,width-.08,.48,count);
+      cargo(-l+.04,.4+bed,width-.08,.48,count,tier);
+      if(v.type===4){
+        for(let j=0;j<1+tier%5;j++){
+          const a=-l+.08+(j+.5)*(width-.16)/(1+tier%5);
+          line(p(a,.43,.51),p(a,.4+bed,.51),'#c7d2da',.045*u);
+        }
+        line(p(-l+.04,.4+bed,.51),p(-l+width-.04,.4+bed,.51),'#283b49',.035*u);
+      }
       for(let a=-l+.1;a<l-.72;a+=.22)line(p(a,.45,.49),p(a,.4+bed-.04,.49),'#43576955',.037*u);
       line(p(-l+.06,.47,.49),p(l-.77,.47,.49),tint(paint,.4),.06*u);
       if(v.type===4){
         const label=p(-l+width*.5,.4+bed*.5,.5);
-        ctx.save();ctx.fillStyle='#fff';ctx.font='bold '+Math.max(9,u*.15)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.load+' t',...label);ctx.restore();
+        ctx.save();ctx.fillStyle='#fff';ctx.font='bold '+Math.max(9,u*.15)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(v.load+' t · Mk '+(tier+1),...label);ctx.restore();
       }
     }
   }
@@ -332,7 +340,7 @@ function grid(now){
   }
 }
 function frame(now){
-  const run=state.test, v=run?.vehicle||vehicle(selectedRound), age=run?.fall||0;
+  const run=state.test, v=run?.vehicle||vehicle(save.round), age=run?.fall||0;
   const t=run?clamp(run.time/.83,0,1):0;
   camera(t*t*(3-2*t));
   ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(scenery,0,0);
