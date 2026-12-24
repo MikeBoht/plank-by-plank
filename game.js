@@ -260,7 +260,7 @@ $('pause').onclick=()=>{
   const run=state.test;run.paused=!run.paused;
   $('pause').innerHTML=run.paused?icon('playIcon'):'II';$('pause').setAttribute('aria-label',run.paused?'Resume':'Pause');
 };
-$('speed').onclick=()=>{const r=state.test;r.speed=3-r.speed;$('speed').textContent=r.speed+'×'};
+$('speed').onclick=()=>{const r=state.test;r.speed=r.speed===1?2:r.speed===2?.25:1;$('speed').textContent=r.speed+'×'};
 function pay(amount){
   save.coins+=amount;
   const label=$('payout');label.textContent='+'+amount;
@@ -280,6 +280,7 @@ function tick(dt){
   const r=state.test;
   if(!r||r.paused)return;
   const v=r.vehicle;
+  if(r.speed===.25)dt*=.25;
   r.time+=dt;
   if(r.fall){
     r.fall+=dt;
@@ -287,7 +288,7 @@ function tick(dt){
     return;
   }
   if(r.won){if(r.time-r.won>.79)finish(r);return}
-  if(r.time>.88)r.x+=dt*r.speed*2.82;
+  if(r.time>.88)r.x+=dt*(r.speed===2?2:1)*2.82;
   if(!r.paid&&r.x-v.half>=N){
     r.paid=true;if(!r.replay){pay(r.practice?15:v.pay);if(!r.practice)save.count++;
     save.stock[3]-=save.braces.length;save.braces=[];state.undo=[];}
