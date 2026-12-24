@@ -91,9 +91,10 @@ function dialog(title,content,coins=false){
   if(!$('dialog').open)$('dialog').showModal();
 }
 $('dialog').onclick=e=>{if(e.target===$('dialog')&&!$('modal').contains(e.target))$('dialog').close()};
+function refund(i){return Math.floor(goods[i].price/2)}
 function shop(){
-  const rows=goods.map((g,i)=>'<div class="row">'+art(i)+'<div><h3>'+g.title+' · '+stock(i)+' left</h3><p>'+g.info+'</p></div><button class="yellow panel buy" aria-label="Buy '+g.title+' for '+g.price+' coins" data-buy="'+i+'" '+(save.coins<g.price?'disabled':'')+'>'+icon('coin')+g.price+'</button></div>').join('');
-  dialog('Plank Shop',rows+'<div class="actions">'+(save.round>1&&selectedRound===save.round?'<button class="soft" id="bonus">Run a car · +15</button>':'')+'<button id="done" class="green panel">Done</button></div>',true);
+  const rows=goods.map((g,i)=>'<div class="row">'+art(i)+'<div><h3>'+g.title+' · '+stock(i)+' left</h3><p>'+g.info+'</p></div><button class="yellow panel buy" aria-label="Buy '+g.title+' for '+g.price+' coins" data-buy="'+i+'" '+(save.coins<g.price?'disabled':'')+'>'+icon('coin')+g.price+'</button><button class="soft sell" style="padding:.35rem;min-width:3.5rem" aria-label="Sell '+g.title+' for '+refund(i)+' coins" data-sell="'+i+'" '+(stock(i)<=0?'disabled':'')+'>Sell '+refund(i)+'</button></div>').join('');
+  dialog('Plank Shop','<p>Sell unused items for half their purchase price (rounded down).</p>'+rows+'<div class="actions">'+(save.round>1&&selectedRound===save.round?'<button class="soft" id="bonus">Run a car · +15</button>':'')+'<button id="done" class="green panel">Done</button></div>',true);
   document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
     const i=+b.dataset.buy;
     if(save.coins<goods[i].price)return;
@@ -101,6 +102,14 @@ function shop(){
     refresh();shop();
     const row=document.querySelector('[data-buy="'+i+'"]').closest('.row');
     row.animate([{background:'#aceaba'},{background:'transparent'}],450);
+  });
+  document.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.sell;
+    if(stock(i)<=0)return;
+    save.stock[i]--;save.coins+=refund(i);
+    state.undo=[]; // Sold inventory must not be restored by an earlier bridge edit.
+    if(state.tool===i&&stock(i)===0)state.tool=1;
+    refresh();shop();
   });
   $('done').onclick=()=>$('dialog').close();
   if($('bonus'))$('bonus').onclick=()=>{$('dialog').close();startTest(true)};
